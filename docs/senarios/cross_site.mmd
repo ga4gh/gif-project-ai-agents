@@ -1,0 +1,74 @@
+sequenceDiagram
+    autonumber
+    actor R as Researcher
+    participant A as Agent
+    participant REG as GA4GH Registry MCP
+    participant DC as Data Connect (Site B)
+    participant PB as Passport Broker
+    participant DRS as DRS Server (Site B)
+    participant TRS as TRS Servers (Dockstore)
+    participant WES as WES Endpoint (Site A)
+
+    R->>A: Run GATK germline variant calling on Site B WGS samples using Site A compute
+
+    rect rgb(230, 240, 255)
+        Note over A,DC: 1. Discovery
+        A->>REG: List WES endpoints (Site A)
+        REG-->>A: Site A WES endpoints
+        Note right of REG: G1: Site-scoped registry lookup, link services to same organization
+        A->>REG: List DRS / Data Connect endpoints (Site B)
+        REG-->>A: Site B DRS / Data Connect endpoints
+        A->>DC: Query catalog for WGS samples
+        DC-->>A: Matching WGS samples + DRS URIs
+        Note right of DC: G2: Standard WGS catalog schema (assay, build, format, coverage)<br/>G3: Sample to DRS URI linkage incl. multi-file bundles
+    end
+
+    rect rgb(255, 243, 224)
+        Note over R,TRS: 2. Tool Resolution
+        A->>REG: List TRS endpoints
+        REG-->>A: TRS endpoints
+        Note right of REG: G4: Trusted/approved TRS registries, WES-runnable flag
+        A->>TRS: Resolve GATK germline variant calling workflow
+        TRS-->>A: Versioned, checksummed WDL descriptor
+        Note right of TRS: G5: Immutable version pinning, checksums, resource requirements, container digests
+        A-->>A: Call tools to verify descriptor (checksum, version, WES-supported WDL)
+        Note over A: G6: Machine-readable WES/WDL compatibility + input to DRS type/build matching
+        A->>R: Propose verified workflow version
+        R->>A: Confirms workflow to run
+        Note over R,A: G7: Auditable approval bound to descriptor, datasets, compute site
+    end
+
+    rect rgb(235, 255, 235)
+        Note over A,DRS: 3. Cross-Site Authorization
+        A->>PB: Request Passport visas for Site B data access
+        PB-->>A: Visas enabling Site A compute to pull from Site B DRS
+        Note right of PB: G8: Cross-site visas for third-party compute, audience-restricted tokens<br/>G9: Agent delegation (on-behalf-of), purpose-scoped DUO / ADA-M
+        A->>PB: Request Passport visas scoped to Site A compute
+        PB-->>A: Compute visas
+        Note right of PB: G10: Compute environment attestation (TRE), allowed workflow set, Site B trust in Site A
+        A->>DRS: Verify access to input DRS objects (with visas)
+        DRS-->>A: Access confirmed + checksums
+        Note right of DRS: G11: Pre-flight access check (dry run), egress/residency constraints
+    end
+
+    rect rgb(255, 232, 240)
+        Note over A,WES: 4. Execution
+        A->>WES: Submit WDL run (Site B DRS URIs + visas)
+        WES-->>A: run_id
+        Note right of WES: G12: Credential pass-through to engine, typed DRS inputs, token refresh
+        WES->>DRS: Pull input data cross-site (with visas)
+        DRS-->>WES: Data streamed to Site A
+        Note over DRS,WES: G13: Cross-site transfer governance, egress approval, dual-side audit log
+        loop Monitor
+            A->>WES: Get run status
+            WES-->>A: QUEUED / RUNNING / COMPLETE
+        end
+        Note right of WES: G14: Extended run states (PAUSED_FOR_APPROVAL, auth-expired), event notifications
+    end
+
+    rect rgb(238, 234, 255)
+        Note over R,WES: 5. Results
+        WES-->>A: Outputs (DRS-registered result file URIs)
+        Note right of WES: G15: Output registration, inherited visas, airlock review, run provenance (RO-Crate)
+        A-->>R: Result files + run summary
+    end

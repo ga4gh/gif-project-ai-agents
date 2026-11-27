@@ -12,8 +12,6 @@
 
 ![Federated Cohort Mermaid](federated_cohort.png)
 
-You're right, there are 15 gaps in the diagram. I had folded two of them into other rows to hit 14. Here is the full list, with output registration split back out as G14 and extended run states as its own row.
-
 # GA4GH Standards Gaps (G1–G15)
 
 | ID | Step(s) | Component | Gap / Needed Standard or Extension |

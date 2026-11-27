@@ -65,7 +65,7 @@ Agent workflow:
 - **Authorization** — obtain cross-site Passport visas letting the compute job at site A pull input data from site B's DRS server
 - **Execution** — submit the WDL workflow to site A's WES endpoint, with DRS URIs pointing at site B's data; monitor and retrieve results
 
-Further list of [Senarios](docs/senarios)
+Further list of [Scenarios](docs/scenarios)
 
 ### Additional scenarios
 

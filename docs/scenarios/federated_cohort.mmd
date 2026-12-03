@@ -1,0 +1,74 @@
+sequenceDiagram
+    autonumber
+    actor R as Researcher
+    participant A as Agent
+    participant REG as GA4GH Registry MCP
+    participant BDC as Beacon / Data Connect (sites)
+    participant PB as Passport Broker
+    participant DRS as DRS Servers
+    participant TRS as TRS Servers
+    participant WES as WES End-point
+
+    R->>A: Find African-ancestry T2D datasets and run variant QC pipeline
+
+    rect rgb(230, 240, 255)
+        Note over A,BDC: 1. Discovery
+        A->>REG: List Beacon / Data Connect endpoints
+        REG-->>A: Participating site endpoints
+        Note right of REG: G1: Service Registry capability metadata (query types, jurisdiction, data-use)
+        A->>BDC: Phenotype queries (ancestry + T2D)
+        BDC-->>A: Matching cohorts / datasets
+        Note right of BDC: G2: Ancestry + T2D vocabularies, cohort-level Beacon filters<br/>G3: Dataset to DRS URI linkage
+    end
+
+    rect rgb(235, 255, 235)
+        Note over A,DRS: 2. Authorization
+        A->>PB: Request Passport visas scoped to datasets
+        PB-->>A: GA4GH Passport visas
+        Note right of PB: G4: Agent delegation (on-behalf-of) + purpose-scoped visas
+        A->>DRS: Resolve datasets (with visas)
+        DRS-->>A: Access URLs / DRS URIs
+        Note right of DRS: G5: Data residency/location constraints in DRS responses
+    end
+
+    rect rgb(255, 243, 224)
+        Note over R,TRS: 3. Workflow selection
+        A->>REG: List TRS endpoints
+        REG-->>A: List multiple TRS endpoints
+        Note right of REG: G6: Flag WES-submittable TRS entries + supported engines
+        A->>TRS: Search variant QC workflows
+        TRS-->>A: WES-submittable list of workflows
+        Note right of TRS: G7: Semantic search (function, I/O types, EDAM annotations)
+        A-->>A: Call tools to verify workflow
+        Note over A: G8: Workflow trust/validation status + input compatibility check
+        A->>R: Propose valid workflows that can run
+        R->>A: Chooses Workflow to Run
+        Note over R,A: G9: Auditable human approval record
+    end
+
+    rect rgb(255, 232, 240)
+        Note over A,WES: 4. Execution + Authorization
+        A->>REG: List WES endpoints
+        REG-->>A: WES site endpoints with GEO Location
+        Note right of REG: G10: Compute capability/location/TRE accreditation metadata
+        A-->>A: Agent uses rules to choose which WES endpoint meets Data/Compute rules
+        Note over A: G11: Policy language for data-to-compute placement rules
+        A->>PB: Request Passport visas scoped to compute
+        PB-->>A: GA4GH Passport visas
+        Note right of PB: G12: Compute-scoped visas (environment attestation, allowed workflows)
+        A->>WES: Submit run (workflow + DRS URI inputs)
+        Note right of WES: G13: Credential pass-through to engine, typed DRS inputs
+        loop Monitor
+            A->>WES: Get run status
+            WES-->>A: QUEUED / RUNNING / COMPLETE
+        end
+        Note right of WES: G14: Extended run states + event notifications
+    end
+
+    rect rgb(238, 234, 255)
+        Note over R,WES: 5. Results
+        WES-->>A: Outputs (DRS-registered result files URI)
+        Note right of WES: G15: Output registration, inherited visas, airlock/disclosure review
+        A-->>R: Result files + run summary
+        Note right of R: G16: Run provenance (Workflow Run RO-Crate)
+    end

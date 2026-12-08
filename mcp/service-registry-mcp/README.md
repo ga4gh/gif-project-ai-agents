@@ -75,6 +75,7 @@ uv sync
 uv run python ga4gh_registry.py
 
 # or inspect it interactively
+# in the browser window, click Connect -> Tools -> List Tools, then pick a tool, fill in its arguments and click Run Tool
 npx @modelcontextprotocol/inspector uv run python ga4gh_registry.py
 ```
 
@@ -103,6 +104,28 @@ uv run pytest
 | `tests/test_list_service_types.py` | `list_service_types`: allow (populated, empty), deny, non-list payload handling, `registry_url` override, envelope shape |
 | `tests/test_get_registry_info.py` | `get_registry_info`: allow, deny (404, 500), `benchmark` always `null`, `registry_url` override, envelope shape |
 | `tests/test_samples.py` | Guards #4/#5 directly against the committed `samples/` files, not just inline mocks |
+
+## Claude Code CLI
+
+You can use this MCP server directly within the Claude Code CLI. First, register the MCP server by running the following command **from the repo root**:
+
+```bash
+claude mcp add ga4gh-registry -- uv --directory "$(pwd)/mcp/service-registry-mcp" run python ga4gh_registry.py
+```
+
+Then start `claude` from the repo root. Confirm the MCP server was added with the command `/mcp`. The server `ga4gh-registry` should be listed under **Local MCPs**.
+
+The following table displays example prompts and the resulting tools that Claude should invoke. By default, all prompts will make API calls to the default service registry (https://registry.ga4gh.org/v1). You can also specify a custom service registry endpoint directly in your prompt.
+
+| Prompt | Tools called and expected output |
+|--------|----------------------------------|
+| "What types of services does the GA4GH registry list?" | `list_service_types` — returns all unique service types in the GA4GH registry |
+| "Find WES services I could run a workflow on." | `list_services` — returns all services with a service type of `wes` |
+| "Which TRS services are registered?" | `list_services` — returns all services with a service type of `trs` |
+| "Give me details for org.dockstore.dockstoreapi." | `get_service` — returns service info for the specified service |
+| "Who runs this registry?" | `get_registry_info` — returns service info for the service registry itself |
+| "Look up service does-not-exist." | `get_service` — returns `404` because no service by that id exists |
+| "List services from the registry at https://example.invalid/v1." | `list_services` — request fails because there is no service registry at the specified URL |
 
 ## Credits
 

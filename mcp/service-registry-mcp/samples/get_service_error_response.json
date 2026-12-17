@@ -1,0 +1,47 @@
+{
+  "data": null,
+  "source": {
+    "endpoint": "https://registry.ga4gh.org/v1/services/does-not-exist",
+    "version": "1.0.0"
+  },
+  "trace": {
+    "request_id": "req-8a2c4f91d7e0",
+    "timing": {
+      "start": "2026-09-14T12:01:00.000Z",
+      "end": "2026-09-14T12:01:00.185Z",
+      "duration_ms": 185
+    }
+  },
+  "policy": {
+    "decision": "allow",
+    "reason": {
+      "code": "HTTP_404",
+      "message": "Client error '404 Not Found' for url 'https://registry.ga4gh.org/v1/services/does-not-exist'"
+    }
+  },
+  "errors": [
+    {
+      "type": "NotFoundError",
+      "code": "HTTP_404",
+      "message": "Client error '404 Not Found' for url 'https://registry.ga4gh.org/v1/services/does-not-exist'",
+      "retryable": false,
+      "details": {
+        "status_code": 404,
+        "endpoint": "https://registry.ga4gh.org/v1/services/does-not-exist"
+      }
+    }
+  ],
+  "benchmark": null,
+  "provenance": {
+    "query_provenance": {
+      "operation": "getServiceById",
+      "registry_url": "https://registry.ga4gh.org/v1",
+      "service_id": "does-not-exist"
+    },
+    "response_provenance": {
+      "source_endpoint": "https://registry.ga4gh.org/v1/services/does-not-exist",
+      "retrieved_at": "2026-09-14T12:01:00.185Z"
+    },
+    "timestamp": "2026-09-14T12:01:00.186Z"
+  }
+}

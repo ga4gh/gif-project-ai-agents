@@ -9,8 +9,9 @@ This is a deliberately minimal first pass, covering exactly:
 - [#3](https://github.com/ga4gh/gif-project-ai-agents/issues/3) — a Service Registry MCP example lives under `mcp/`.
 - [#4](https://github.com/ga4gh/gif-project-ai-agents/issues/4) — a sample request and response payload (see [`samples/`](samples/)).
 - [#5](https://github.com/ga4gh/gif-project-ai-agents/issues/5) — every tool response includes all seven top-level envelope fields below.
+- [#6](https://github.com/ga4gh/gif-project-ai-agents/issues/6) — `errors` uses a array of objects with keys (`type`, `code`, `message`, `retryable`, (optional) `details`).
 
-Each field is intentionally simple here — a single generic error type, one `allow`/`deny` decision, no retries, no caller/telemetry provenance. Elaborating any one of them further is tracked in separate follow-up issues: typed error taxonomy ([#6](https://github.com/ga4gh/gif-project-ai-agents/issues/6)), richer policy reasoning ([#7](https://github.com/ga4gh/gif-project-ai-agents/issues/7)), trace/timing/retries ([#8](https://github.com/ga4gh/gif-project-ai-agents/issues/8)), source detail ([#9](https://github.com/ga4gh/gif-project-ai-agents/issues/9)), provenance elements ([#10](https://github.com/ga4gh/gif-project-ai-agents/issues/10)), and benchmark conditionality ([#11](https://github.com/ga4gh/gif-project-ai-agents/issues/11)).
+Each field is intentionally simple here — one `allow`/`deny` decision, no retries, no caller/telemetry provenance. Elaborating any one of them further is tracked in separate follow-up issues: richer policy reasoning ([#7](https://github.com/ga4gh/gif-project-ai-agents/issues/7)), trace/timing/retries ([#8](https://github.com/ga4gh/gif-project-ai-agents/issues/8)), source detail ([#9](https://github.com/ga4gh/gif-project-ai-agents/issues/9)), provenance elements ([#10](https://github.com/ga4gh/gif-project-ai-agents/issues/10)), and benchmark conditionality ([#11](https://github.com/ga4gh/gif-project-ai-agents/issues/11)).
 
 ## The response envelope
 
@@ -22,7 +23,7 @@ Every tool returns a single JSON string (so it survives as plain MCP tool output
 | `source` | Which upstream endpoint answered, and the spec version it implements. |
 | `trace` | `request_id` and start/end timestamps + duration. |
 | `policy` | `allow` or `deny`, plus a machine-readable `reason.code` and a human-readable `reason.message`. |
-| `errors` | Array of typed error objects: `type`, `code`, `message`, `retryable`. Empty on success. |
+| `errors` | Array of objects with keys : `type`, `code`, `message`, `retryable`, (optional) `details`. Empty on success |
 | `benchmark` | Reserved for a published benchmark reference; always `null` for now (see [#11](https://github.com/ga4gh/gif-project-ai-agents/issues/11)). |
 | `provenance` | `query_provenance` (what was asked), `response_provenance` (where/when the answer came from), and a response `timestamp`. |
 
@@ -43,6 +44,7 @@ The full payload pair lives under [`samples/`](samples/):
 
 - [`list_services_request.json`](samples/list_services_request.json) — the MCP tool name and arguments.
 - [`list_services_response.json`](samples/list_services_response.json) — the resulting envelope (`policy.decision: "allow"`).
+- [`get_service_error_response.json`](samples/get_service_error_response.json) — a sample error response
 
 Response shape, trimmed here to the structure (see the sample file for the full envelope):
 
@@ -90,7 +92,7 @@ Example `claude_desktop_config.json` entry:
 
 ## Testing
 
-Unit tests mock `_fetch` directly — no network calls, no live registry dependency. 23 tests total.
+Unit tests mock `_fetch` directly — no network calls, no live registry dependency. 24 tests total.
 
 ```bash
 uv sync --extra test
@@ -103,7 +105,7 @@ uv run pytest
 | `tests/test_get_service.py` | `get_service`: allow, deny (404, connection error), envelope shape |
 | `tests/test_list_service_types.py` | `list_service_types`: allow (populated, empty), deny, non-list payload handling, `registry_url` override, envelope shape |
 | `tests/test_get_registry_info.py` | `get_registry_info`: allow, deny (404, 500), `benchmark` always `null`, `registry_url` override, envelope shape |
-| `tests/test_samples.py` | Guards #4/#5 directly against the committed `samples/` files, not just inline mocks |
+| `tests/test_samples.py` | Guards #4/#5/#6 directly against the committed `samples/` files, not just inline mocks |
 
 ## Claude Code CLI
 

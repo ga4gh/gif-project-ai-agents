@@ -11,6 +11,10 @@ from __future__ import annotations
 
 import json
 import uuid
+
+from dataclasses import dataclass
+from enum import Enum
+
 from datetime import datetime, timezone
 from typing import Any
 
@@ -25,6 +29,47 @@ USER_AGENT = "ga4gh-service-registry-mcp/1.0"
 TIMEOUT_SECONDS = 30.0
 
 
+class ErrorType(str , Enum):
+
+    """Error categories"""
+
+    TIMEOUT = "TimeoutError"
+    NETWORK = "NetworkError"
+    NOT_FOUND = "NotFoundError"
+    AUTH = "AuthError"
+    RATE_LIMIT = "RateLimitError"
+    UPSTREAM_CLIENT = "UpstreamClientError"
+    UPSTREAM_SERVER = "UpstreamServerError"
+    PARSE = "ParseError"
+    UPSTREAM = "UpstreamError"
+
+
+@dataclass(frozen=True)
+class ToolError:
+    type: ErrorType
+    code: str 
+    message: str 
+    retryable: bool
+    details: dict[str, Any] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+
+        payload: dict[str, Any] = {
+
+            "type": self.type.value,
+            "code": self.code,
+            "message": self.message,
+            "retryable": self.retryable,
+        }
+
+        if self.details:
+            payload["details"] = self.details
+
+        return payload
+
+
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -37,15 +82,20 @@ def _dumps(envelope: dict[str, Any]) -> str:
     return json.dumps(envelope, indent=2, default=str)
 
 
-async def _fetch(endpoint: str) -> tuple[Any, httpx.HTTPError | None]:
+async def _fetch(endpoint: str) -> tuple[Any, Exception | None]:
+
     """GET an endpoint once. Returns `(payload, None)` or `(None, error)`."""
+
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+
     async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+
         try:
             response = await client.get(endpoint, headers=headers)
             response.raise_for_status()
             return response.json(), None
-        except httpx.HTTPError as exc:
+
+        except ( httpx.HTTPError , ValueError ) as exc:
             return None, exc
 
 
@@ -109,8 +159,11 @@ def _error_envelope(
     error: httpx.HTTPError, endpoint: str, request_id: str, start: datetime, query: dict[str, Any]
 ) -> str:
     end = _now()
+
     status_code = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+
     code = f"HTTP_{status_code}" if status_code is not None else "REQUEST_FAILED"
+
     typed_error = {
         "type": "UpstreamError",
         "code": code,

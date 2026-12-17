@@ -67,6 +67,111 @@ class ToolError:
 
         return payload
 
+# Function to classify errors 
+
+def classify_error(error : Exception , endpoint : str) -> ToolError:
+
+    """Function to classify errors"""
+
+    message = str(error)
+
+    if isinstance(error , httpx.TimeoutException ):
+
+        return ToolError(
+            type= ErrorType.TIMEOUT,
+            code= "TIMEOUT",
+            message= message,
+            retryable=True,
+            details={
+                "endpoint" : endpoint,
+                "timeout_seconds" : TIMEOUT_SECONDS
+            }
+        )
+
+    if isinstance(error , httpx.NetworkError ):
+
+        return ToolError(
+            type= ErrorType.NETWORK,
+            code= "NETWORK",
+            message= message,
+            retryable=True,
+            details={
+                "endpoint" : endpoint,                
+            }
+        )
+
+    if isinstance(error , httpx.HTTPStatusError ):
+
+        status_code = error.response.status_code
+
+        code = f"HTTP_{status_code}"
+
+        details: dict[str , Any] = {"status_code" : status_code , "endpoint" : endpoint}
+
+
+        if status_code == 404:
+
+            error_type = ErrorType.NOT_FOUND
+            retryable = False
+
+        elif status_code in (401,403):
+
+            error_type = ErrorType.AUTH
+            retryable = False
+
+        elif status_code == 429:
+
+            error_type = ErrorType.RATE_LIMIT
+            retryable = True
+
+            retry_after = error.response.headers.get("Retry-After")
+
+            if retry_after is not None:
+                details["retry_after"] = retry_after
+
+        elif status_code >= 400 and status_code <500:
+
+            error_type = ErrorType.UPSTREAM_CLIENT
+            retryable = False
+
+        elif status_code >= 500:
+
+            error_type = ErrorType.UPSTREAM_SERVER
+            retryable = True
+
+        else:
+
+            error_type = ErrorType.UPSTREAM
+            retryable = True
+
+        return ToolError(
+            type= error_type,
+            code = code,
+            message=message,
+            retryable=retryable,
+            details= details
+        )
+
+    if isinstance(error , ValueError):
+        
+        return ToolError(
+            type= ErrorType.PARSE,
+            code="INVALID_JSON",
+            message=message,
+            retryable=False,
+            details={"endpoint" : endpoint}
+        )
+
+    
+    return ToolError(
+        type= ErrorType.UPSTREAM,
+        code="REQUEST_FAILED",
+        message=message,
+        retryable=True,
+        details={"endpoint" : endpoint , "exception" : type(error).__name__}
+        
+    )    
+
 
 
 
@@ -156,20 +261,15 @@ def _envelope(
 
 
 def _error_envelope(
-    error: httpx.HTTPError, endpoint: str, request_id: str, start: datetime, query: dict[str, Any]
+
+    error: Exception , endpoint: str, request_id: str, start: datetime, query: dict[str, Any]
+
 ) -> str:
+
     end = _now()
 
-    status_code = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+    errors = classify_error(error,endpoint)    
 
-    code = f"HTTP_{status_code}" if status_code is not None else "REQUEST_FAILED"
-
-    typed_error = {
-        "type": "UpstreamError",
-        "code": code,
-        "message": str(error),
-        "retryable": status_code is None or status_code >= 500,
-    }
     return _dumps(_envelope(
         data=None,
         endpoint=endpoint,
@@ -177,10 +277,10 @@ def _error_envelope(
         start=start,
         end=end,
         decision="allow",
-        reason_code=code,
-        reason_message=str(error),
+        reason_code=errors.code,
+        reason_message=errors.message,
         query=query,
-        errors=[typed_error],
+        errors=[errors.to_dict()],
     ))
 
 

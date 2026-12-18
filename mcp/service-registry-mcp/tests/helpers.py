@@ -20,14 +20,28 @@ def fetch_fail(error: Exception) -> tuple[None, Exception]:
     return None, error
 
 
-def http_status_error(status_code: int, url: str = "https://registry.example.org/services") -> httpx.HTTPStatusError:
+def http_status_error(
+
+    status_code: int,
+    url: str = "https://registry.example.org/services",
+    headers: dict[str, str] | None = None,
+
+) -> httpx.HTTPStatusError:
+
     request = httpx.Request("GET", url)
-    response = httpx.Response(status_code, request=request)
+    response = httpx.Response(status_code, request=request, headers=headers)
+    
     return httpx.HTTPStatusError(f"HTTP {status_code}", request=request, response=response)
 
 
 def connect_error(url: str = "https://registry.example.org/services") -> httpx.ConnectError:
+
     return httpx.ConnectError("Connection refused", request=httpx.Request("GET", url))
+
+
+def timeout_error(url: str = "https://registry.example.org/services") -> httpx.ReadTimeout:
+
+    return httpx.ReadTimeout("Timed out", request=httpx.Request("GET", url))
 
 
 def fake_fetch(result: tuple[Any, Any]):

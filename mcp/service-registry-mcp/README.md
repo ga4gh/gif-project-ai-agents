@@ -92,7 +92,7 @@ Example `claude_desktop_config.json` entry:
 
 ## Testing
 
-Unit tests mock `_fetch` directly — no network calls, no live registry dependency. 24 tests total.
+Unit tests mock `_fetch` directly — no network calls, no live registry dependency. 28 tests total.
 
 ```bash
 uv sync --extra test

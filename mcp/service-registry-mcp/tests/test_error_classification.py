@@ -34,7 +34,7 @@ async def test_ratelimit_error(monkeypatch):
    
 
 
-async def test_auth_error(monkeypatch):
+async def test_unauthorized_error(monkeypatch):
 
     error = http_status_error(401)
 
@@ -42,8 +42,47 @@ async def test_auth_error(monkeypatch):
 
     envelope = await call(reg.list_services)
 
-    assert envelope["errors"][0]["type"] == "AuthError"
+    assert envelope["errors"][0]["type"] == "UnauthorizedError"
     assert envelope["errors"][0]["code"] == "HTTP_401" 
+    assert envelope["errors"][0]["retryable"] == False
+
+
+async def test_forbidden_error(monkeypatch):
+
+    error = http_status_error(403)
+
+    monkeypatch.setattr(reg, "_fetch", fake_fetch(fetch_fail(error)))
+
+    envelope = await call(reg.list_services)
+
+    assert envelope["errors"][0]["type"] == "ForbiddenError"
+    assert envelope["errors"][0]["code"] == "HTTP_403"
+    assert envelope["errors"][0]["retryable"] == False
+    
+
+async def test_bad_request_error(monkeypatch):
+
+    error = http_status_error(400)
+
+    monkeypatch.setattr(reg, "_fetch", fake_fetch(fetch_fail(error)))
+
+    envelope = await call(reg.list_services)
+
+    assert envelope["errors"][0]["type"] == "BadRequestError"
+    assert envelope["errors"][0]["code"] == "HTTP_400"
+    assert envelope["errors"][0]["retryable"] is False
+
+
+async def test_not_implemented_error(monkeypatch):
+
+    error = http_status_error(501)
+
+    monkeypatch.setattr(reg, "_fetch", fake_fetch(fetch_fail(error)))
+
+    envelope = await call(reg.list_services)
+
+    assert envelope["errors"][0]["type"] == "NotImplementedError"
+    assert envelope["errors"][0]["code"] == "HTTP_501"
     assert envelope["errors"][0]["retryable"] == False
 
 
@@ -61,3 +100,4 @@ async def test_parse_error(monkeypatch):
     assert envelope["errors"][0]["details"]["endpoint"] == "https://registry.ga4gh.org/v1/services"
 
     
+

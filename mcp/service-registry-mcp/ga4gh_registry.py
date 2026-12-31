@@ -34,9 +34,12 @@ class ErrorType(str , Enum):
 
     TIMEOUT = "TimeoutError"
     NETWORK = "NetworkError"
+    BAD_REQUEST = "BadRequestError"
+    UNAUTHORIZED = "UnauthorizedError"
+    FORBIDDEN = "ForbiddenError"
     NOT_FOUND = "NotFoundError"
-    AUTH = "AuthError"
     RATE_LIMIT = "RateLimitError"
+    NOT_IMPLEMENTED = "NotImplementedError"
     UPSTREAM_CLIENT = "UpstreamClientError"
     UPSTREAM_SERVER = "UpstreamServerError"
     PARSE = "ParseError"
@@ -107,15 +110,24 @@ def classify_error(error : Exception , endpoint : str) -> ToolError:
 
         details: dict[str , Any] = {"status_code" : status_code , "endpoint" : endpoint}
 
+        if status_code == 400:
 
-        if status_code == 404:
-
-            error_type = ErrorType.NOT_FOUND
+            error_type = ErrorType.BAD_REQUEST
             retryable = False
 
-        elif status_code in (401,403):
+        elif status_code == 401:
 
-            error_type = ErrorType.AUTH
+            error_type = ErrorType.UNAUTHORIZED
+            retryable = False
+
+        elif status_code == 403:
+
+            error_type = ErrorType.FORBIDDEN
+            retryable = False
+
+        elif status_code == 404:
+
+            error_type = ErrorType.NOT_FOUND
             retryable = False
 
         elif status_code == 429:
@@ -127,6 +139,11 @@ def classify_error(error : Exception , endpoint : str) -> ToolError:
 
             if retry_after is not None:
                 details["retry_after"] = retry_after
+
+        elif status_code == 501:
+
+            error_type = ErrorType.NOT_IMPLEMENTED
+            retryable = False
 
         elif status_code >= 400 and status_code <500:
 

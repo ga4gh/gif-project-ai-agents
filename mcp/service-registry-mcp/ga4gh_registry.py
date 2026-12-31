@@ -24,7 +24,6 @@ from mcp.server.mcpserver import MCPServer
 mcp = MCPServer("ga4gh-service-registry")
 
 DEFAULT_REGISTRY_URL = "https://registry.ga4gh.org/v1"
-SPEC_VERSION = "1.0.0"  # service-registry.yaml info.version
 USER_AGENT = "ga4gh-service-registry-mcp/1.0"
 TIMEOUT_SECONDS = 30.0
 
@@ -204,6 +203,22 @@ async def _fetch(endpoint: str) -> tuple[Any, Exception | None]:
             return None, exc
 
 
+def _spec_version(service_info: Any) -> str | None:
+    """Return the registry's API specification version, not its software version."""
+    service_type = service_info.get("type") if isinstance(service_info, dict) else None
+    version = service_type.get("version") if isinstance(service_type, dict) else None
+    return version if isinstance(version, str) and version.strip() else None
+
+
+async def _registry_spec_version(base_url: str) -> str | None:
+    """Resolve source metadata from the same registry without inventing a version."""
+    try:
+        payload, error = await _fetch(f"{base_url}/service-info")
+    except json.JSONDecodeError:  # The optional metadata response could be invalid JSON.
+        return None
+    return _spec_version(payload) if error is None else None
+
+
 def _match_service_type(service_type: Any, filter_str: str) -> bool:
     """Match a GA4GH ServiceType object against an artifact filter (e.g. 'trs')."""
     if isinstance(service_type, dict):
@@ -215,6 +230,7 @@ def _envelope(
     *,
     data: Any,
     endpoint: str,
+    source_version: str | None,
     request_id: str,
     start: datetime,
     end: datetime,
@@ -230,7 +246,7 @@ def _envelope(
         "data": data,
         "source": {
             "endpoint": endpoint,
-            "version": SPEC_VERSION,
+            "version": source_version,
         },
         "trace": {
             "request_id": request_id,
@@ -261,9 +277,13 @@ def _envelope(
 
 
 def _error_envelope(
-
-    error: Exception , endpoint: str, request_id: str, start: datetime, query: dict[str, Any]
-
+    error: httpx.HTTPError,
+    endpoint: str,
+    request_id: str,
+    start: datetime,
+    query: dict[str, Any],
+    *,
+    source_version: str | None,
 ) -> str:
 
     end = _now()
@@ -273,6 +293,7 @@ def _error_envelope(
     return _dumps(_envelope(
         data=None,
         endpoint=endpoint,
+        source_version=source_version,
         request_id=request_id,
         start=start,
         end=end,
@@ -304,8 +325,9 @@ async def list_services(service_type: str | None = None, registry_url: str | Non
     start = _now()
 
     payload, error = await _fetch(endpoint)
+    source_version = await _registry_spec_version(base_url)
     if error is not None:
-        return _error_envelope(error, endpoint, request_id, start, query)
+        return _error_envelope(error, endpoint, request_id, start, query, source_version=source_version)
 
     services = payload if isinstance(payload, list) else []
     if service_type:
@@ -314,6 +336,7 @@ async def list_services(service_type: str | None = None, registry_url: str | Non
     return _dumps(_envelope(
         data={"services": services, "count": len(services)},
         endpoint=endpoint,
+        source_version=source_version,
         request_id=request_id,
         start=start,
         end=_now(),
@@ -341,12 +364,14 @@ async def get_service(service_id: str, registry_url: str | None = None) -> str:
     start = _now()
 
     payload, error = await _fetch(endpoint)
+    source_version = await _registry_spec_version(base_url)
     if error is not None:
-        return _error_envelope(error, endpoint, request_id, start, query)
+        return _error_envelope(error, endpoint, request_id, start, query, source_version=source_version)
 
     return _dumps(_envelope(
         data=payload,
         endpoint=endpoint,
+        source_version=source_version,
         request_id=request_id,
         start=start,
         end=_now(),
@@ -373,13 +398,15 @@ async def list_service_types(registry_url: str | None = None) -> str:
     start = _now()
 
     payload, error = await _fetch(endpoint)
+    source_version = await _registry_spec_version(base_url)
     if error is not None:
-        return _error_envelope(error, endpoint, request_id, start, query)
+        return _error_envelope(error, endpoint, request_id, start, query, source_version=source_version)
 
     types = payload if isinstance(payload, list) else []
     return _dumps(_envelope(
         data={"types": types, "count": len(types)},
         endpoint=endpoint,
+        source_version=source_version,
         request_id=request_id,
         start=start,
         end=_now(),
@@ -406,12 +433,14 @@ async def get_registry_info(registry_url: str | None = None) -> str:
     start = _now()
 
     payload, error = await _fetch(endpoint)
+    source_version = _spec_version(payload) if error is None else None
     if error is not None:
-        return _error_envelope(error, endpoint, request_id, start, query)
+        return _error_envelope(error, endpoint, request_id, start, query, source_version=source_version)
 
     return _dumps(_envelope(
         data=payload,
         endpoint=endpoint,
+        source_version=source_version,
         request_id=request_id,
         start=start,
         end=_now(),

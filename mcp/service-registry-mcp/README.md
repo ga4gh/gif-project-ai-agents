@@ -20,12 +20,14 @@ Every tool returns a single JSON string (so it survives as plain MCP tool output
 | Field | Purpose |
 | --- | --- |
 | `data` | The normalized payload — the thing the caller actually asked for. `null` on failure. |
-| `source` | Which upstream endpoint answered, and the spec version it implements. |
+| `source` | The requested upstream endpoint and its registry API specification version from `/service-info` → `type.version` (not the top-level service implementation `version`). |
 | `trace` | `request_id` and start/end timestamps + duration. |
 | `policy` | `allow` or `deny`, plus a machine-readable `reason.code` and a human-readable `reason.message`. |
 | `errors` | Array of objects with keys : `type`, `code`, `message`, `retryable`, (optional) `details`. Empty on success |
 | `benchmark` | Reserved for a published benchmark reference; always `null` for now (see [#11](https://github.com/ga4gh/gif-project-ai-agents/issues/11)). |
 | `provenance` | `query_provenance` (what was asked), `response_provenance` (where/when the answer came from), and a response `timestamp`. |
+
+The registry metadata is fetched from the same base URL as the requested endpoint; `get_registry_info` reuses its own payload. When that metadata is unavailable or has no usable spec version, `source.version` is `null`. This does not change the result or error of the primary request.
 
 ## Tools
 
@@ -92,7 +94,7 @@ Example `claude_desktop_config.json` entry:
 
 ## Testing
 
-Unit tests mock `_fetch` directly — no network calls, no live registry dependency. 28 tests total.
+Unit tests mock `_fetch` directly — no network calls, no live registry dependency. Tests also verify endpoint-specific version discovery and unavailable metadata.
 
 ```bash
 uv sync --extra test

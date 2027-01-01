@@ -54,11 +54,17 @@ async def test_on_upstream_error(monkeypatch):
 
     assert envelope["policy"]["decision"] == "allow"
     assert envelope["data"] is None
+    # UpsreamServer Test
     assert envelope["errors"][0] == {
-        "type": "UpstreamError",
+
+        "type": "UpstreamServerError",
         "code": "HTTP_503",
         "message": str(error),
         "retryable": True,
+        "details": {
+            "status_code": 503,
+            "endpoint": "https://registry.ga4gh.org/v1/services",
+        },
     }
 
 

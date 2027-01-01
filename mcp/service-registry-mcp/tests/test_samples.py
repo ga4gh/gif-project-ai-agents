@@ -1,4 +1,4 @@
-"""Guards issues #4 and #5 directly against the committed sample files,
+"""Guards issues #4, #5, and #6 directly against the committed sample files,
 rather than only against inline mocked data in the other test modules.
 """
 
@@ -22,3 +22,17 @@ def test_sample_response_has_exactly_seven_top_level_fields():
 
     assert set(response.keys()) == ENVELOPE_FIELDS
     assert response["policy"]["decision"] == "allow"
+
+
+def test_service_error():   
+
+    # Loads the sample service error response
+    response = json.loads((SAMPLES_DIR / "get_service_error_response.json").read_text())
+
+    assert set(response.keys()) == ENVELOPE_FIELDS
+
+    error = response["errors"][0]
+    
+    # Checks if the error use the fixed structure
+    assert {"type", "code", "message", "retryable", "details"} <= set(error.keys())
+
